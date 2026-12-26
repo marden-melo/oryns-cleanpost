@@ -410,6 +410,94 @@ function Networks({
   )
 }
 
+/** The answer in plain text, to paste in a chat with who will publish. */
+function inWords(name: string, report: Report): string {
+  const lines = report.networks
+    .filter(({ applies }) => applies)
+    .map((advice) => `${advice.name}: ${DECLARE[advice.declaration].toLowerCase()}`)
+  return [name, report.summary, '', ...lines].join('\n')
+}
+
+function CopyAnswer({ text }: { text: string }) {
+  const [state, setState] = useState('Copiar resposta')
+  return (
+    <button
+      type="button"
+      className="button small"
+      onClick={() =>
+        navigator.clipboard.writeText(text).then(
+          () => {
+            setState('Copiado')
+            setTimeout(() => setState('Copiar resposta'), 2000)
+          },
+          () => setState('O navegador não deixou copiar'),
+        )
+      }
+    >
+      <span aria-live="polite">{state}</span>
+    </button>
+  )
+}
+
+/** Every file at a glance, with one report for all of them. */
+function Batch({ items, onOpen }: { items: Item[]; onOpen: (id: string) => void }) {
+  const read = items.flatMap((item) =>
+    item.inspection
+      ? [{ id: item.id, name: item.file.name, report: advise(item.inspection, item.answers) }]
+      : [],
+  )
+  const reading = items.filter(({ inspection, error }) => !inspection && !error).length
+  const open = read.filter(({ report }) => !report.answers.ai).length
+  return (
+    <section className="wrap batch" aria-labelledby="lote">
+      <h2 id="lote">Seus {items.length} arquivos</h2>
+      <ul>
+        {items.map((item) => {
+          const report = read.find(({ id }) => id === item.id)?.report
+          const declare = report?.networks
+            .filter(({ applies, declaration }) => applies && declaration === 'required')
+            .map(({ name }) => name)
+          return (
+            <li key={item.id}>
+              <button type="button" onClick={() => onOpen(item.id)}>
+                {item.file.name}
+              </button>
+              <span className={declare?.length ? 'state is-required' : 'state'}>
+                {item.error
+                  ? 'não abriu'
+                  : !report
+                    ? 'lendo'
+                    : !report.answers.ai
+                      ? 'falta responder'
+                      : declare?.length
+                        ? `declare em ${declare.join(', ')}`
+                        : 'não precisa declarar'}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      <div className="actions">
+        <button
+          type="button"
+          className="button ghost small"
+          disabled={reading > 0 || !read.length}
+          onClick={() =>
+            save(new Blob([htmlReport(read)], { type: 'text/html' }), 'cleanpost.relatorio.html')
+          }
+        >
+          Baixar relatório de todos
+        </button>
+        {open > 0 && (
+          <p className="note">
+            Falta responder {open} de {items.length}.
+          </p>
+        )}
+      </div>
+    </section>
+  )
+}
+
 function Result({
   item,
   many,
@@ -466,6 +554,21 @@ function Result({
           <p className="from">
             <i /> {answers.ai ? 'Suas respostas' : 'Falta você responder'}
           </p>
+          {inspection.level !== 'none' && !answers.ai && (
+            <p className="suggestion">
+              <span>
+                Pelo arquivo, a IA{' '}
+                {inspection.level === 'created' ? 'criou o conteúdo' : 'editou uma parte'}.
+              </span>
+              <button
+                type="button"
+                className="button small"
+                onClick={() => set({ ai: inspection.level === 'created' ? 'created' : 'edited' })}
+              >
+                Confirmar
+              </button>
+            </p>
+          )}
           <Choice
             legend="Como a IA participou?"
             name="ai"
@@ -516,7 +619,10 @@ function Result({
             </ol>
           </div>
         )}
-        <h2>O que fazer em cada rede</h2>
+        <div className="heading">
+          <h2>O que fazer em cada rede</h2>
+          {answers.ai && <CopyAnswer text={inWords(item.file.name, report)} />}
+        </div>
         <Networks report={report} current={current.network} onPick={setNetwork} />
         <div className="pair">
           <Clean key={item.id} item={item} />
@@ -686,6 +792,15 @@ export function Checker() {
             <p role="status" className="wrap message">
               Lendo o arquivo… Na primeira vez leva alguns segundos.
             </p>
+          )}
+          {items.length > 1 && (
+            <Batch
+              items={items}
+              onOpen={(id) => {
+                setActive(id)
+                window.scrollTo({ top: 0 })
+              }}
+            />
           )}
         </>
       )}

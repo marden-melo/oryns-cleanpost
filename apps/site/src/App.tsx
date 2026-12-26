@@ -5,6 +5,9 @@ import { Check, Mark, Section } from './ui.tsx'
 
 const REPO = 'https://github.com/marden-melo/oryns-cleanpost'
 
+/** The paid panel. The page only mentions it once it has an address. */
+const PANEL = import.meta.env.VITE_PANEL_URL as string | undefined
+
 const date = (iso: string) => iso.split('-').reverse().join('/')
 
 const READ: Record<NetworkRule['reads']['c2pa'], string> = {
@@ -307,6 +310,25 @@ export function App() {
             ))}
           </div>
         </Section>
+
+        {PANEL && (
+          <section className="closing" id="agencias">
+            <div>
+              <h2>Cuida de vários clientes?</h2>
+            </div>
+            <div>
+              <p>
+                O painel junta os posts da semana num link. O cliente aprova pelo celular, e o
+                registro guarda quem aprovou o quê.
+              </p>
+              <div className="actions">
+                <a className="button" href={PANEL}>
+                  Conhecer o painel
+                </a>
+              </div>
+            </div>
+          </section>
+        )}
 
         <section className="closing">
           <div>
