@@ -1,0 +1,108 @@
+[
+  {
+    "name": "summary",
+    "type": "text",
+    "label": "Resumo"
+  },
+  {
+    "name": "needsReview",
+    "type": "boolean",
+    "label": "Precisa de revisão"
+  },
+  {
+    "name": "aiInFile",
+    "type": "text",
+    "label": "IA no arquivo"
+  },
+  {
+    "name": "credential",
+    "type": "text",
+    "label": "Credencial C2PA"
+  },
+  {
+    "name": "conflict",
+    "type": "text",
+    "label": "Conflito com a resposta"
+  },
+  {
+    "name": "privateData",
+    "type": "array",
+    "label": "Dados privados",
+    "spec": [
+      {
+        "name": "kind",
+        "type": "text",
+        "label": "Tipo"
+      },
+      {
+        "name": "label",
+        "type": "text",
+        "label": "Nome"
+      },
+      {
+        "name": "detail",
+        "type": "text",
+        "label": "Conteúdo"
+      }
+    ]
+  },
+  {
+    "name": "networks",
+    "type": "array",
+    "label": "Redes",
+    "spec": [
+      {
+        "name": "network",
+        "type": "text",
+        "label": "Rede"
+      },
+      {
+        "name": "name",
+        "type": "text",
+        "label": "Nome"
+      },
+      {
+        "name": "declaration",
+        "type": "text",
+        "label": "Declarar?"
+      },
+      {
+        "name": "declarationText",
+        "type": "text",
+        "label": "Explicação"
+      },
+      {
+        "name": "where",
+        "type": "text",
+        "label": "Onde declarar"
+      },
+      {
+        "name": "label",
+        "type": "text",
+        "label": "Rótulo automático"
+      },
+      {
+        "name": "field",
+        "type": "collection",
+        "label": "Campo de IA",
+        "spec": [
+          {
+            "name": "api",
+            "type": "text",
+            "label": "Nome na API"
+          },
+          {
+            "name": "metricool",
+            "type": "text",
+            "label": "Nome no Metricool"
+          },
+          {
+            "name": "value",
+            "type": "boolean",
+            "label": "Valor"
+          }
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,20 @@
+{
+  "summary": "O arquivo diz que foi criado por IA. Declare em: Instagram.",
+  "needsReview": false,
+  "aiInFile": "created",
+  "credential": "valid",
+  "privateData": [],
+  "networks": [
+    {
+      "network": "instagram",
+      "name": "Instagram",
+      "declaration": "required",
+      "label": "likely",
+      "field": {
+        "api": "is_ai_generated",
+        "metricool": "instagramData.isAiGenerated",
+        "value": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "url": "/v1/check",
+  "method": "POST",
+  "type": "multipart/form-data",
+  "body": {
+    "file": {
+      "value": "{{parameters.fileData}}",
+      "options": {
+        "filename": "{{parameters.fileName}}"
+      }
+    },
+    "ai": "{{ifempty(parameters.ai, '')}}",
+    "realistic": "{{if(parameters.realistic = undefined, '', if(parameters.realistic, 'true', 'false'))}}",
+    "aiPerson": "{{if(parameters.aiPerson = undefined, '', if(parameters.aiPerson, 'true', 'false'))}}",
+    "networks": "{{join(parameters.networks, ',')}}"
+  },
+  "response": {
+    "output": {
+      "summary": "{{body.summary}}",
+      "needsReview": "{{body.needsReview}}",
+      "aiInFile": "{{body.inspection.level}}",
+      "credential": "{{body.inspection.credential.state}}",
+      "conflict": "{{body.conflict.text}}",
+      "privateData": "{{body.inspection.privateData}}",
+      "networks": "{{body.networks}}"
+    }
+  }
+}

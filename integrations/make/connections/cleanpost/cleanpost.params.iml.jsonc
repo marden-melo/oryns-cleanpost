@@ -1,0 +1,17 @@
+[
+  {
+    "name": "baseUrl",
+    "type": "url",
+    "label": "Endereço da API",
+    "help": "Onde a sua API do CleanPost roda, com https e sem barra no fim. Exemplo: https://cleanpost.suaempresa.com.br",
+    "required": true,
+    "editable": true
+  },
+  {
+    "name": "apiKey",
+    "type": "password",
+    "label": "Chave da API",
+    "help": "A mesma chave de CLEANPOST_CHAVE no servidor.",
+    "editable": true
+  }
+]

@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        node: [22, 24, 26]
+        include:
+          - os: macos-latest
+            node: 24
+          - os: windows-latest
+            node: 24
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check
+      - name: Install and run the package
+        shell: bash
+        run: |
+          pnpm --filter oryns-cleanpost pack --out "$RUNNER_TEMP/cleanpost.tgz"
+          files="$PWD/packages/cleanpost/test/fixtures"
+          mkdir "$RUNNER_TEMP/app" && cd "$RUNNER_TEMP/app"
+          npm init -y > /dev/null
+          npm install ../cleanpost.tgz
+          npx cleanpost "$files/plain.jpg" --ia nao
+      - name: Build the Mac app and check files inside it
+        if: runner.os == 'macOS'
+        run: |
+          apps/mac/build.sh
+          app="apps/mac/build/Oryns CleanPost.app/Contents/MacOS/CleanPost"
+          "$app" --self-test packages/cleanpost/test/fixtures/created.jpg | tee result.txt
+          grep -q "criado por IA" result.txt
+          "$app" --self-test packages/cleanpost/test/fixtures/plain.mp4
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: docker build -t cleanpost .
+      - name: Check a file through the container
+        run: |
+          docker run -d --name api -p 4170:4170 -e CLEANPOST_CHAVE=ci cleanpost
+          for _ in $(seq 20); do curl -fs localhost:4170/v1/health && break; sleep 1; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:4170/v1/rules)" = 401
+          curl -fs -H 'Authorization: Bearer ci' --data-binary @packages/cleanpost/test/fixtures/created.jpg \
+            'localhost:4170/v1/check?ai=created&realistic=true' | grep -q '"level":"created"'

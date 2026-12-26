@@ -1,0 +1,63 @@
+{
+  "name": "oryns-cleanpost",
+  "version": "0.1.0",
+  "description": "Confira o rótulo de IA antes de publicar: veja os sinais no arquivo, quem gravou e o que declarar em cada rede social.",
+  "keywords": [
+    "c2pa",
+    "content-credentials",
+    "instagram",
+    "ai-label",
+    "iptc",
+    "metadata",
+    "exif",
+    "tiktok",
+    "brasil",
+    "cli"
+  ],
+  "license": "MIT",
+  "author": "Marden Melo (https://github.com/marden-melo)",
+  "homepage": "https://marden-melo.github.io/oryns-cleanpost/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/marden-melo/oryns-cleanpost.git",
+    "directory": "packages/cleanpost"
+  },
+  "bugs": "https://github.com/marden-melo/oryns-cleanpost/issues",
+  "type": "module",
+  "bin": {
+    "cleanpost": "dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "node": "./dist/node.js",
+      "default": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc",
+    "test": "node --test --test-timeout=30000 \"test/*.test.ts\"",
+    "prepack": "pnpm run build"
+  },
+  "dependencies": {
+    "@contentauth/c2pa-wasm": "0.15.5",
+    "exifreader": "4.58.0"
+  },
+  "sideEffects": [
+    "./dist/node.js",
+    "./dist/cli.js",
+    "./dist/server.js"
+  ]
+}

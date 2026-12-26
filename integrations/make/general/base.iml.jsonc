@@ -1,0 +1,14 @@
+{
+  "baseUrl": "{{connection.baseUrl}}",
+  "headers": {
+    "Authorization": "{{if(connection.apiKey, 'Bearer ' + connection.apiKey, undefined)}}"
+  },
+  "response": {
+    "error": {
+      "message": "[{{statusCode}}] {{ifempty(body.error.message, 'O CleanPost não respondeu como esperado.')}}"
+    }
+  },
+  "log": {
+    "sanitize": ["request.headers.authorization"]
+  }
+}

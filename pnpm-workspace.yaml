@@ -1,0 +1,9 @@
+packages:
+  - packages/*
+  - apps/site
+allowBuilds:
+  exifreader: false
+  cpu-features: false
+  eslint-plugin-n8n-nodes-base: false
+  isolated-vm: false
+  ssh2: false
