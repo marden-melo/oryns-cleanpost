@@ -3,7 +3,6 @@ import {
   CREDENTIAL,
   DECLARE,
   htmlReport,
-  LABEL,
   type Answers,
   type Declaration,
   type Inspection,
@@ -56,7 +55,7 @@ const EXAMPLES: Example[] = [
   {
     file: 'gerador.jpg',
     tab: 'Criada por IA',
-    alt: 'Frasco e pote de creme sobre um pedestal azul',
+    alt: 'Frasco âmbar de sérum e pote de creme sobre uma pedra clara, com sol de janela',
     label: 'likely',
     left: [
       { text: 'Criada por IA', tone: 'wait' },
@@ -74,7 +73,7 @@ const EXAMPLES: Example[] = [
   {
     file: 'editada.jpg',
     tab: 'Editada com IA',
-    alt: 'Xícara de café sobre uma mesa de madeira',
+    alt: 'Xícara azul de café sobre uma mesa de madeira',
     label: 'discreet',
     left: [
       { text: 'Editada com IA', tone: 'wait' },
@@ -91,7 +90,7 @@ const EXAMPLES: Example[] = [
   {
     file: 'com-local.jpg',
     tab: 'Foto comum',
-    alt: 'Tigela azul com frutas amarelas',
+    alt: 'Tigela azul com laranjas sobre uma toalha de linho',
     label: 'none',
     left: [
       { text: 'Sem sinal de IA', tone: 'ok' },
@@ -372,9 +371,7 @@ function Networks({
           <div className="columns">
             <div>
               <h4>Rótulo automático</h4>
-              <p>
-                {sentence(LABEL[advice.label])}. {advice.labelText}
-              </p>
+              <p>{advice.labelText}</p>
             </div>
             {advice.field.value && (
               <div>
