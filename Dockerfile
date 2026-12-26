@@ -1,5 +1,5 @@
 # The CleanPost API. Set CLEANPOST_CHAVE to require a key.
-FROM node:24-slim AS build
+FROM node:26-slim AS build
 WORKDIR /src
 RUN npm install -g pnpm@12.30.1
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -7,7 +7,7 @@ COPY packages/cleanpost ./packages/cleanpost
 RUN pnpm install --frozen-lockfile --filter . --filter oryns-cleanpost \
   && pnpm --filter oryns-cleanpost pack --out /cleanpost.tgz
 
-FROM node:24-slim
+FROM node:26-slim
 ENV NODE_ENV=production
 COPY --from=build /cleanpost.tgz /tmp/
 RUN npm install -g --ignore-scripts /tmp/cleanpost.tgz && rm /tmp/cleanpost.tgz && npm cache clean --force
