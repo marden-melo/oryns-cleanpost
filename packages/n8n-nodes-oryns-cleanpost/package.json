@@ -45,11 +45,11 @@
   },
   "devDependencies": {
     "@n8n/node-cli": "1.7.4",
-    "eslint": "9.32.0",
+    "eslint": "10.17.0",
     "n8n-workflow": "3.7.3",
     "oryns-cleanpost": "workspace:*",
-    "prettier": "3.6.2",
-    "typescript": "5.9.2"
+    "prettier": "3.10.3",
+    "typescript": "5.9.3"
   },
   "peerDependencies": {
     "n8n-workflow": "*"
