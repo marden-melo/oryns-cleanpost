@@ -1,0 +1,15 @@
+{
+  "url": "{{parameters.baseUrl}}/v1/rules",
+  "method": "GET",
+  "headers": {
+    "Authorization": "{{if(parameters.apiKey, 'Bearer ' + parameters.apiKey, undefined)}}"
+  },
+  "response": {
+    "error": {
+      "message": "[{{statusCode}}] {{ifempty(body.error.message, 'O CleanPost não respondeu como esperado.')}}"
+    }
+  },
+  "log": {
+    "sanitize": ["request.headers.authorization"]
+  }
+}

@@ -1,0 +1,110 @@
+[
+  {
+    "name": "fileName",
+    "type": "filename",
+    "label": "Nome do arquivo",
+    "required": true,
+    "semantic": "file:name"
+  },
+  {
+    "name": "fileData",
+    "type": "buffer",
+    "label": "Arquivo",
+    "help": "Foto ou vídeo, do jeito que vai para a rede.",
+    "required": true,
+    "semantic": "file:data"
+  },
+  {
+    "name": "ai",
+    "type": "select",
+    "label": "Como a IA participou?",
+    "help": "Sem resposta, o resultado pede uma revisão.",
+    "options": [
+      {
+        "label": "Criou o conteúdo",
+        "value": "created",
+        "nested": [
+          {
+            "name": "realistic",
+            "type": "boolean",
+            "label": "Dá para confundir com algo real?",
+            "default": true
+          },
+          {
+            "name": "aiPerson",
+            "type": "boolean",
+            "label": "Mostra uma pessoa feita por IA?",
+            "default": false
+          }
+        ]
+      },
+      {
+        "label": "Editou uma parte importante",
+        "value": "edited",
+        "nested": [
+          {
+            "name": "realistic",
+            "type": "boolean",
+            "label": "Dá para confundir com algo real?",
+            "default": true
+          },
+          {
+            "name": "aiPerson",
+            "type": "boolean",
+            "label": "Mostra uma pessoa feita por IA?",
+            "default": false
+          }
+        ]
+      },
+      {
+        "label": "Só um retoque pequeno",
+        "value": "minor"
+      },
+      {
+        "label": "Não usei IA",
+        "value": "none"
+      }
+    ]
+  },
+  {
+    "name": "networks",
+    "type": "select",
+    "label": "Redes",
+    "help": "Vazio confere todas.",
+    "multiple": true,
+    "options": [
+      {
+        "label": "Instagram",
+        "value": "instagram"
+      },
+      {
+        "label": "Facebook",
+        "value": "facebook"
+      },
+      {
+        "label": "Threads",
+        "value": "threads"
+      },
+      {
+        "label": "TikTok",
+        "value": "tiktok"
+      },
+      {
+        "label": "YouTube",
+        "value": "youtube"
+      },
+      {
+        "label": "LinkedIn",
+        "value": "linkedin"
+      },
+      {
+        "label": "Pinterest",
+        "value": "pinterest"
+      },
+      {
+        "label": "X",
+        "value": "x"
+      }
+    ]
+  }
+]

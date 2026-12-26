@@ -1,0 +1,25 @@
+{
+  "url": "/v1/clean",
+  "method": "POST",
+  "type": "multipart/form-data",
+  "body": {
+    "file": {
+      "value": "{{parameters.fileData}}",
+      "options": {
+        "filename": "{{parameters.fileName}}"
+      }
+    }
+  },
+  "response": {
+    "type": {
+      "200": "binary",
+      "*": "json"
+    },
+    "output": {
+      "fileName": "{{parameters.fileName}}",
+      "fileData": "{{body}}",
+      "removed": "{{split(headers.`x-cleanpost-removed`, ',')}}",
+      "aiInFile": "{{headers.`x-cleanpost-ai`}}"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+[
+  {
+    "name": "fileName",
+    "type": "filename",
+    "label": "Nome do arquivo",
+    "semantic": "file:name"
+  },
+  {
+    "name": "fileData",
+    "type": "buffer",
+    "label": "Arquivo limpo",
+    "semantic": "file:data"
+  },
+  {
+    "name": "removed",
+    "type": "array",
+    "label": "O que saiu",
+    "spec": {
+      "type": "text"
+    }
+  },
+  {
+    "name": "aiInFile",
+    "type": "text",
+    "label": "IA no arquivo"
+  }
+]

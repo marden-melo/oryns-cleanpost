@@ -1,0 +1,69 @@
+{
+  "fileVersion": 1,
+  "generalCodeFiles": {
+    "base": "general/base.iml.jsonc",
+    "common": null,
+    "readme": "README.md",
+    "groups": "general/groups.json"
+  },
+  "components": {
+    "connection": {
+      "cleanpost": {
+        "label": "Oryns CleanPost",
+        "connectionType": "basic",
+        "codeFiles": {
+          "communication": "connections/cleanpost/cleanpost.communication.iml.jsonc",
+          "params": "connections/cleanpost/cleanpost.params.iml.jsonc",
+          "common": null
+        }
+      }
+    },
+    "module": {
+      "checkFile": {
+        "label": "Conferir um arquivo",
+        "description": "Lê os sinais de IA e diz o que declarar em cada rede.",
+        "moduleType": "action",
+        "actionCrud": "read",
+        "connection": "cleanpost",
+        "altConnection": null,
+        "codeFiles": {
+          "communication": "modules/check-file/check-file.communication.iml.jsonc",
+          "staticParams": "modules/check-file/check-file.static-params.iml.jsonc",
+          "mappableParams": "modules/check-file/check-file.mappable-params.iml.jsonc",
+          "interface": "modules/check-file/check-file.interface.iml.jsonc",
+          "samples": "modules/check-file/check-file.samples.iml.jsonc",
+          "scope": "modules/check-file/check-file.scope.iml.jsonc"
+        }
+      },
+      "cleanFile": {
+        "label": "Tirar dados privados",
+        "description": "Tira local, aparelho, autor e comando. O que o arquivo diz sobre IA continua nele.",
+        "moduleType": "action",
+        "actionCrud": "update",
+        "connection": "cleanpost",
+        "altConnection": null,
+        "codeFiles": {
+          "communication": "modules/clean-file/clean-file.communication.iml.jsonc",
+          "staticParams": "modules/clean-file/clean-file.static-params.iml.jsonc",
+          "mappableParams": "modules/clean-file/clean-file.mappable-params.iml.jsonc",
+          "interface": "modules/clean-file/clean-file.interface.iml.jsonc",
+          "samples": "modules/clean-file/clean-file.samples.iml.jsonc",
+          "scope": "modules/clean-file/clean-file.scope.iml.jsonc"
+        }
+      }
+    },
+    "function": {},
+    "rpc": {},
+    "webhook": {},
+    "endpoint": {}
+  },
+  "origins": [
+    {
+      "label": "Meu app no Make",
+      "baseUrl": "https://us2.make.com/api",
+      "appId": "oryns-cleanpost",
+      "appVersion": 1,
+      "apikeyFile": ".secrets/apikey"
+    }
+  ]
+}
