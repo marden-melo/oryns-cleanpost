@@ -11,6 +11,9 @@ updates:
       # The types follow the oldest Node.js version we support.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+      # The n8n build tool still uses options that the next TypeScript removed.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
