@@ -51,7 +51,7 @@ cleanpost foto.jpg
 | `cleanpost limpar foto.jpg`                   | Salva uma cópia sem os dados privados      |
 | `cleanpost regras`                            | Lista as regras, com fonte e data          |
 
-Sai com `0` se está tudo certo, `1` se alguém precisa olhar e `2` se algo falhou.
+Sai com `0` se está tudo certo, `1` se alguém precisa olhar e `2` se algo falhou. Sem `--ia`, falta uma resposta, então sai com `1`.
 
 ## API
 

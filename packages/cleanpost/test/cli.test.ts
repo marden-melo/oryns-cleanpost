@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 import { installQuickAction, removeQuickAction } from '../src/finder.ts'
 import { check, htmlReport } from '../src/node.ts'
-import { exifSegment, fixture, jpegWith } from './build.ts'
+import { exifSegment, fixture, jpegWith, pngWith } from './build.ts'
 
 const CLI = fileURLToPath(new URL('../src/cli.ts', import.meta.url))
 const FIXTURES = fileURLToPath(new URL('fixtures/', import.meta.url))
@@ -92,4 +93,33 @@ test('a file that fails does not stop the others', async (t) => {
   assert.equal(code, 2)
   assert.match(out, /b\.jpg/)
   assert.match(err, /a\.png: Formato não reconhecido/)
+})
+
+test('leaves with 1 when someone has to look: a prompt with "no AI", or no answer', async (t) => {
+  const path = join(await folder(t), 'gato.png')
+  await writeFile(
+    path,
+    pngWith(await fixture('plain.png'), [['tEXt', Buffer.from('parameters\0gato')]]),
+  )
+  assert.equal((await run(path, '--ia', 'nao')).code, 1)
+  assert.equal((await run(join(FIXTURES, 'plain.jpg'))).code, 1)
+  assert.equal((await run(join(FIXTURES, 'plain.jpg'), '--ia', 'nao')).code, 0)
+})
+
+const skip = process.platform === 'win32'
+test('in the Finder, a file that fails does not stop the others', { skip }, async (t) => {
+  const home = await folder(t)
+  // Stand-ins for the two Mac programs: one answers the question, the other opens nothing.
+  await writeFile(join(home, 'osascript'), '#!/bin/sh\necho "Não usei IA"\n', { mode: 0o755 })
+  await writeFile(join(home, 'open'), '#!/bin/sh\n', { mode: 0o755 })
+  await writeFile(join(home, 'a.gif'), 'GIF89a, não é aceito')
+  const args = [CLI, 'finder-abrir', join(home, 'a.gif'), join(FIXTURES, 'plain.jpg')]
+  const env = { ...process.env, HOME: home, PATH: `${home}:${process.env.PATH}` }
+  await promisify(execFile)(process.execPath, args, { env })
+  const html = await readFile(
+    join(home, 'Library', 'Caches', 'oryns-cleanpost', 'relatorio.html'),
+    'utf8',
+  )
+  assert.match(html, /plain\.jpg/)
+  assert.match(html, /a\.gif<\/h2><p>Formato não reconhecido/)
 })

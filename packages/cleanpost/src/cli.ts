@@ -190,7 +190,12 @@ async function main(): Promise<number> {
     if (!answers) return 0
     const items = []
     for (const path of await expand(rest)) {
-      items.push({ name: basename(path), report: await check(await read(path), answers) })
+      const name = basename(path)
+      try {
+        items.push({ name, report: await check(await read(path), answers) })
+      } catch (error) {
+        items.push({ name, error: (error as Error).message })
+      }
     }
     await openReport(htmlReport(items))
     return 0
@@ -265,11 +270,7 @@ async function main(): Promise<number> {
     console.error(`Relatório salvo em ${values.html}`)
   }
   if (items.some(({ error }) => error)) return 2
-  return items.some(
-    ({ report }) => report?.conflict || report?.inspection.credential.state === 'invalid',
-  )
-    ? 1
-    : 0
+  return items.some(({ report }) => report?.needsReview) ? 1 : 0
 }
 
 try {

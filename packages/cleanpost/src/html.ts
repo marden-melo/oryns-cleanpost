@@ -28,8 +28,15 @@ const escape = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 /** One page with no scripts and no outside files. Everything from the media is escaped. */
-export function htmlReport(items: { name: string; report: Report }[]): string {
-  const sections = items.map(({ name, report }) => {
+export function htmlReport(
+  items: ({ name: string } & ({ report: Report } | { error: string }))[],
+): string {
+  const sections = items.map((item) => {
+    const { name } = item
+    if ('error' in item) {
+      return `<article><h2>${escape(name)}</h2><p>${escape(item.error)}</p></article>`
+    }
+    const { report } = item
     const { inspection, conflict, networks } = report
     const list = (rows: string[]) => `<ul>${rows.map((row) => `<li>${row}</li>`).join('')}</ul>`
     return `<article><h2>${escape(name)}</h2><p class="summary">${escape(report.summary)}</p>
