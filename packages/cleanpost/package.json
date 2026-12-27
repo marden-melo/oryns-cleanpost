@@ -1,6 +1,6 @@
 {
   "name": "oryns-cleanpost",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Confira o rótulo de IA antes de publicar: veja os sinais no arquivo, quem gravou e o que declarar em cada rede social.",
   "keywords": [
     "c2pa",
