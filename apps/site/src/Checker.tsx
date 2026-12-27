@@ -11,6 +11,7 @@ import {
   type Report,
 } from 'oryns-cleanpost'
 import { useEffect, useRef, useState } from 'react'
+import { batchState, isOpen, toDeclare } from './batch.ts'
 import { cleanFile, inspectFile, warmUp } from './engine.ts'
 import { Scene, type Pin } from './Scene.tsx'
 import { Check } from './ui.tsx'
@@ -447,31 +448,21 @@ function Batch({ items, onOpen }: { items: Item[]; onOpen: (id: string) => void 
       : [],
   )
   const reading = items.filter(({ inspection, error }) => !inspection && !error).length
-  const open = read.filter(({ report }) => !report.answers.ai).length
+  const open = read.filter(({ report }) => isOpen(report)).length
   return (
     <section className="wrap batch" aria-labelledby="lote">
       <h2 id="lote">Seus {items.length} arquivos</h2>
       <ul>
         {items.map((item) => {
           const report = read.find(({ id }) => id === item.id)?.report
-          const declare = report?.networks
-            .filter(({ applies, declaration }) => applies && declaration === 'required')
-            .map(({ name }) => name)
+          const declare = report && toDeclare(report).length > 0
           return (
             <li key={item.id}>
               <button type="button" onClick={() => onOpen(item.id)}>
                 {item.file.name}
               </button>
-              <span className={declare?.length ? 'state is-required' : 'state'}>
-                {item.error
-                  ? 'não abriu'
-                  : !report
-                    ? 'lendo'
-                    : !report.answers.ai
-                      ? 'falta responder'
-                      : declare?.length
-                        ? `declare em ${declare.join(', ')}`
-                        : 'não precisa declarar'}
+              <span className={declare ? 'state is-required' : 'state'}>
+                {item.error ? 'não abriu' : report ? batchState(report) : 'lendo'}
               </span>
             </li>
           )
