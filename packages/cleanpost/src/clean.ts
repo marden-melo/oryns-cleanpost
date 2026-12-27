@@ -30,20 +30,25 @@ const escapeXml = (text: string) =>
 const DST = 'http://cv.iptc.org/newscodes/digitalsourcetype/'
 
 /**
- * A new, small XMP with only what must survive: the AI declaration and the copyright notice.
- * When the only sign of AI was the prompt itself, the declaration is written in its place.
+ * A new, small XMP with only what must survive: what the file says about AI and the copyright notice.
+ * A hint stays a hint. The name of a program, or a prompt, does not prove that AI made the file, so
+ * it never becomes a declaration.
  */
-function keepXmp(before: Inspection, xmp: string | null): string | null {
-  const declared = xmp && xmpValue(xmp, 'DigitalSourceType')
-  const hint = before.signals.find((signal) => signal.level === 'hint')
-  const made = hint && !declared
-  const system = (xmp && xmpValue(xmp, 'AISystemUsed')) ?? (made ? hint.tool : null)
-  const china = xmp && xmpValue(xmp, 'AIGC')
+function keepXmp(before: Inspection, xmp: string | null, label: string | null): string | null {
+  const official = before.signals.find(({ channel }) => channel === 'iptc')
+  const declared =
+    (xmp && xmpValue(xmp, 'DigitalSourceType')) ?? (official ? `${DST}${official.value}` : null)
+  const system = xmp && xmpValue(xmp, 'AISystemUsed')
+  const china = (xmp && xmpValue(xmp, 'AIGC')) ?? label
+  const tool =
+    before.level === 'none' && !system
+      ? before.signals.find(({ value }) => !value.startsWith('AIGC '))?.tool
+      : null
   const rights = xmp && xmpValue(xmp, 'rights')
   const fields = [
-    (declared ?? made) &&
-      `Iptc4xmpExt:DigitalSourceType="${escapeXml(declared || `${DST}trainedAlgorithmicMedia`)}"`,
+    declared && `Iptc4xmpExt:DigitalSourceType="${escapeXml(declared)}"`,
     system && `Iptc4xmpExt:AISystemUsed="${escapeXml(system)}"`,
+    tool && `xmp:CreatorTool="${escapeXml(tool)}"`,
     china && `TC260:AIGC="${escapeXml(china)}"`,
   ].filter(Boolean)
   if (!fields.length && !rights) return null
@@ -54,6 +59,7 @@ function keepXmp(before: Inspection, xmp: string | null): string | null {
     '<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>' +
     '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' +
     '<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" ' +
+    (tool ? 'xmlns:xmp="http://ns.adobe.com/xap/1.0/" ' : '') +
     'xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/" ' +
     `xmlns:TC260="http://www.tc260.org.cn/ns/AIGC/1.0/" ${fields.join(' ')}>${copyright}</rdf:Description>` +
     '</rdf:RDF></x:xmpmeta><?xpacket end="r"?>'
@@ -243,7 +249,7 @@ function cleanWebp(bytes: Uint8Array, xmp: string | null): Uint8Array {
 }
 
 const VIDEO_PRIVATE =
-  /^\xa9(xyz|mak|mod|day|ART|aut|swr|nam|cmt|des)$|^loci$|location|quicktime\.(make|model|creationdate|author|artist|software|comment|description|displayname|title|camera)|android\.(manufacturer|model|version)|prompt|workflow|parameters/i
+  /^\xa9(xyz|mak|mod|day|ART|aut|swr|nam|cmt|des)$|^loci$|^desc$|location|quicktime\.(make|model|creationdate|author|artist|software|comment|description|displayname|title|camera)|android\.(manufacturer|model|version)|prompt|workflow|parameters/i
 
 /** Blanks values where they are. Nothing moves, so the video itself is untouched. */
 function cleanVideo(bytes: Uint8Array, xmp: string | null, notes: string[]): Uint8Array {
@@ -271,7 +277,9 @@ function cleanVideo(bytes: Uint8Array, xmp: string | null, notes: string[]): Uin
       8,
     )
     box.set(text, 24)
-    return cleanDates(concat([out, box]), notes)
+    // After padding, the new box could not be read.
+    const end = boxes(out).at(-1)?.end
+    return cleanDates(concat([out.subarray(0, end), box]), notes)
   }
   return cleanDates(out, notes)
 }
@@ -306,7 +314,7 @@ export async function clean(bytes: Uint8Array): Promise<CleanResult> {
       'Ainda não limpamos HEIC e AVIF. No iPhone ou no Mac, compartilhe a foto sem a localização, ou exporte em JPEG.',
     )
   }
-  const { inspection: before, xmp } = await inspect(bytes, { withXmp: true })
+  const { inspection: before, xmp, china } = await inspect(bytes, { withXmp: true })
   if (before.credential.state !== 'none') {
     throw new CheckError(
       'signed',
@@ -314,7 +322,7 @@ export async function clean(bytes: Uint8Array): Promise<CleanResult> {
     )
   }
   const notes: string[] = []
-  const kept = keepXmp(before, xmp)
+  const kept = keepXmp(before, xmp, format === 'png' ? china : null)
   let cleaned: Uint8Array
   try {
     cleaned =
@@ -333,15 +341,15 @@ export async function clean(bytes: Uint8Array): Promise<CleanResult> {
   }
   const { inspection: after } = await inspect(cleaned, { withXmp: true })
   // The promise of this function. If it ever fails, no file comes out.
-  if (before.signals.length && after.level === 'none') {
+  if (after.level !== before.level || (before.signals.length && !after.signals.length)) {
     throw new CheckError(
       'unreadable',
-      'A limpeza apagaria a informação sobre IA, então foi cancelada.',
+      'A limpeza mudaria a informação sobre IA, então foi cancelada.',
     )
   }
-  if (kept && before.level === 'none' && after.level !== 'none') {
+  if (before.level === 'none' && before.signals.length) {
     notes.push(
-      'O prompt saiu e, no lugar, ficou só a declaração de que o conteúdo foi feito por IA.',
+      'O arquivo só tem pistas de IA. Elas continuam nele, sem o prompt, e nada foi declarado por você: confira e decida.',
     )
   }
   const left = new Set(after.privateData.map((item) => item.label))

@@ -11,7 +11,7 @@ const NOT_CHECKED = [
 export async function inspect(
   bytes: Uint8Array,
   options: { withXmp: true },
-): Promise<{ inspection: Inspection; xmp: string | null }>
+): Promise<{ inspection: Inspection; xmp: string | null; china: string | null }>
 export async function inspect(bytes: Uint8Array): Promise<Inspection>
 export async function inspect(bytes: Uint8Array, options?: { withXmp: true }) {
   const format = sniff(bytes)
@@ -42,5 +42,5 @@ export async function inspect(bytes: Uint8Array, options?: { withXmp: true }) {
     privateData: metadata.privateData,
     notChecked: NOT_CHECKED,
   }
-  return options ? { inspection, xmp: metadata.xmp } : inspection
+  return options ? { inspection, xmp: metadata.xmp, china: metadata.china } : inspection
 }

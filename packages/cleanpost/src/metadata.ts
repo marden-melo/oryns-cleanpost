@@ -93,6 +93,8 @@ function findPrompt(found: Found): { key: string; value: string; by: string } | 
 
 export interface Metadata {
   xmp: string | null
+  /** The Chinese label as it was written. */
+  china: string | null
   signals: Signal[]
   privateData: PrivateData[]
 }
@@ -333,5 +335,10 @@ function readPrivate(found: Found): PrivateData[] {
 
 export async function readMetadata(bytes: Uint8Array, format: Format): Promise<Metadata> {
   const found = await find(bytes, format)
-  return { xmp: found.xmp, signals: readSignals(found), privateData: readPrivate(found) }
+  return {
+    xmp: found.xmp,
+    china: chinaLabel(found)?.raw ?? null,
+    signals: readSignals(found),
+    privateData: readPrivate(found),
+  }
 }
