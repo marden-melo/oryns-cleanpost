@@ -186,6 +186,37 @@ test('many compressed texts cannot fill the memory', async () => {
   assert.equal((await inspect(pngWith(plain, chunks.slice(0, 2)))).level, 'none')
 })
 
+test('only the name of a generator is a hint, not a word that contains it', async () => {
+  const plain = await fixture('plain.png')
+  const signals = async (software: string) =>
+    (await inspect(pngWith(plain, [['tEXt', Buffer.from(`Software\0${software}`)]]))).signals
+  for (const name of [
+    'Editor de imagen 2.0',
+    'Inkling 3',
+    'Randall Editor',
+    'Ideograma',
+    'OpenAir Photo',
+    'Sorano',
+  ]) {
+    assert.deepEqual(await signals(name), [], name)
+  }
+  for (const name of [
+    'Midjourney',
+    'DALL-E 3',
+    'OpenAI',
+    'Adobe_Firefly',
+    'StableDiffusionXL',
+    'KlingAI',
+    'RunwayML',
+    'Sora2',
+    'Google Imagen',
+    'imagen-4.0-generate',
+    'Flux.1',
+  ]) {
+    assert.equal((await signals(name))[0]?.level, 'hint', name)
+  }
+})
+
 test('the date inside a video is private data', async () => {
   const bytes = await fixture('plain.mp4')
   const at = Buffer.from(bytes).indexOf('mvhd') + 8
