@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { deflateSync } from 'node:zlib'
 import { readManifests } from '../src/credential.ts'
+import { sourceType, xmpValue } from '../src/metadata.ts'
 import { inspect } from '../src/node.ts'
 import { DST, exifSegment, fixture, textExif, jpegWith, pngWith, xmp, xmpSegment } from './build.ts'
 
@@ -146,4 +148,66 @@ test('a reference given to a generator is not part of the result, and loops end'
   assert.deepEqual(ai('inputTo'), [])
   assert.deepEqual(ai('parentOf'), ['created'])
   assert.deepEqual(ai('componentOf'), ['composite'])
+})
+
+test('a hostile XMP does not hold the reader', () => {
+  const size = 200_000
+  const cases = [
+    'a'.repeat(size),
+    '<a:Make '.repeat(size / 8),
+    '<a:Make>'.repeat(size / 8),
+    `<a:Make>${'<'.repeat(size)}</a:Make>`,
+    `<a:DigitalSourceType>${'/'.repeat(size)}x</a:DigitalSourceType>`,
+  ]
+  const start = performance.now()
+  for (const text of cases) {
+    xmpValue(text, 'Make')
+    sourceType(xmpValue(text, 'DigitalSourceType') ?? '')
+  }
+  // It takes a few milliseconds. When the time grew with the square of the size, it took minutes.
+  assert.ok(performance.now() - start < 2000)
+})
+
+test('an empty XMP element does not hide the one with the value', () => {
+  assert.equal(xmpValue('<a:Make/><a:Make><b>Canon</b></a:Make>', 'Make'), 'Canon')
+  assert.equal(xmpValue('<a:Make rdf:resource="Canon"/>', 'Make'), 'Canon')
+  assert.equal(xmpValue('<a:Make rdf:resource="Canon"></a:Make>', 'Make'), 'Canon')
+  assert.equal(xmpValue('<a:Maker>Nikon</a:Maker>', 'Make'), null)
+})
+
+test('many compressed texts cannot fill the memory', async () => {
+  const body = deflateSync(Buffer.alloc(3_900_000, 97))
+  const chunks = Array.from({ length: 8 }, (_, index): [string, Buffer] => [
+    'zTXt',
+    Buffer.concat([Buffer.from(`k${index}\0\0`), body]),
+  ])
+  const plain = await fixture('plain.png')
+  await assert.rejects(inspect(pngWith(plain, chunks)), { code: 'unreadable' })
+  assert.equal((await inspect(pngWith(plain, chunks.slice(0, 2)))).level, 'none')
+})
+
+test('the date inside a video is private data', async () => {
+  const bytes = await fixture('plain.mp4')
+  const at = Buffer.from(bytes).indexOf('mvhd') + 8
+  new DataView(bytes.buffer, bytes.byteOffset).setUint32(at, 3_874_675_327)
+  const dates = (await inspect(bytes)).privateData.filter(({ kind }) => kind === 'dates')
+  assert.deepEqual(dates, [
+    { kind: 'dates', label: 'Data e hora', detail: '2026-10-12T18:42:07.000Z' },
+  ])
+})
+
+test('a few empty bytes after the last box of a video are not a cut file', async () => {
+  const bytes = await fixture('plain.mp4')
+  const ending = (...end: number[]) => new Uint8Array([...bytes, ...end])
+  assert.equal((await inspect(ending(0, 0, 0, 0))).format, 'mp4')
+  await assert.rejects(inspect(ending(0, 0, 1, 0)), { code: 'unreadable' })
+})
+
+test('refuses a JPEG cut before the image and a cut WebP', async () => {
+  const jpeg = await fixture('plain.jpg')
+  await assert.rejects(inspect(jpeg.subarray(0, 100)), { code: 'unreadable' })
+  // Everything that is read comes before the image, so nothing is missing here.
+  assert.equal((await inspect(jpeg.subarray(0, 1200))).level, 'none')
+  const webp = await fixture('plain.webp')
+  await assert.rejects(inspect(webp.subarray(0, 600)), { code: 'unreadable' })
 })

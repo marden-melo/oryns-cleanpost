@@ -128,7 +128,9 @@ export function pngChunks(bytes: Uint8Array): Chunk[] {
 export function webpChunks(bytes: Uint8Array): Chunk[] {
   const chunks: Chunk[] = []
   const data = view(bytes)
-  const limit = Math.min(bytes.length, 8 + data.getUint32(4, true))
+  const limit = 8 + data.getUint32(4, true)
+  // Some programs count the last byte of padding and do not write it.
+  if (limit > bytes.length + 1) throw new RangeError('WebP without an end')
   let at = 12
   while (at + 8 <= limit) {
     const length = data.getUint32(at + 4, true)
@@ -145,6 +147,10 @@ export function webpChunks(bytes: Uint8Array): Chunk[] {
   return chunks
 }
 
+/** No real prompt is this long. A tiny chunk can expand without end, and a file can have many. */
+const MAX_TEXT = 4_000_000
+const MAX_ALL_TEXT = 4 * MAX_TEXT
+
 async function inflate(data: Uint8Array): Promise<Uint8Array> {
   const stream = new Blob([data as Uint8Array<ArrayBuffer>])
     .stream()
@@ -153,8 +159,7 @@ async function inflate(data: Uint8Array): Promise<Uint8Array> {
   let total = 0
   for await (const part of stream as unknown as AsyncIterable<Uint8Array>) {
     total += part.length
-    // A tiny chunk can expand without end. No real prompt is this long.
-    if (total > 4_000_000) break
+    if (total > MAX_TEXT) break
     parts.push(part)
   }
   return concat(parts)
@@ -163,21 +168,27 @@ async function inflate(data: Uint8Array): Promise<Uint8Array> {
 /** tEXt, zTXt and iTXt, where Stable Diffusion and others keep the prompt. */
 export async function pngText(chunks: Chunk[]): Promise<Map<string, string>> {
   const found = new Map<string, string>()
+  let total = 0
+  const expand = async (data: Uint8Array) => {
+    const text = await inflate(data)
+    total += text.length
+    return text
+  }
   for (const { type, data } of chunks) {
+    if (total > MAX_ALL_TEXT) throw new RangeError('too much compressed text')
     if (type !== 'tEXt' && type !== 'zTXt' && type !== 'iTXt') continue
     const zero = data.indexOf(0)
     if (zero < 1) continue
     const key = latin1.decode(data.subarray(0, zero))
     try {
       if (type === 'tEXt') found.set(key, latin1.decode(data.subarray(zero + 1)))
-      else if (type === 'zTXt')
-        found.set(key, latin1.decode(await inflate(data.subarray(zero + 2))))
+      else if (type === 'zTXt') found.set(key, latin1.decode(await expand(data.subarray(zero + 2))))
       else {
         const language = data.indexOf(0, zero + 3)
         const translated = data.indexOf(0, language + 1)
         if (language < 0 || translated < 0) continue
         const text = data.subarray(translated + 1)
-        found.set(key, utf8.decode(data[zero + 1] === 1 ? await inflate(text) : text))
+        found.set(key, utf8.decode(data[zero + 1] === 1 ? await expand(text) : text))
       }
     } catch {
       found.set(key, '')
@@ -227,10 +238,31 @@ export interface VideoField {
   end: number
 }
 
-/** Text fields and XMP of a video, with their positions. */
-export function videoFields(bytes: Uint8Array): { fields: VideoField[]; xmp: VideoField | null } {
+/** The creation or change date of an mvhd, tkhd or mdhd box, or null when it is empty. */
+function headerDate(bytes: Uint8Array, box: Box): string | null {
+  const long = bytes[box.data] === 1
+  if (box.data + 4 + (long ? 16 : 8) > box.end) return null
+  const data = view(bytes)
+  const read = (index: number) =>
+    long
+      ? Number(data.getBigUint64(box.data + 4 + index * 8))
+      : data.getUint32(box.data + 4 + index * 4)
+  const seconds = read(0) || read(1)
+  if (!seconds) return null
+  // Counted from 1904. Some programs count from another year, and then the date would be wrong.
+  const date = new Date((seconds - 2_082_844_800) * 1000)
+  return date.getTime() > 0 ? date.toISOString() : 'data interna do vídeo'
+}
+
+/** Text fields, XMP and date of a video, with the positions of what can be blanked. */
+export function videoFields(bytes: Uint8Array): {
+  fields: VideoField[]
+  xmp: VideoField | null
+  date: string | null
+} {
   const fields: VideoField[] = []
   let xmp: VideoField | null = null
+  let date: string | null = null
   const data = view(bytes)
   const field = (key: string, start: number, end: number): VideoField => ({
     key,
@@ -282,12 +314,16 @@ export function videoFields(bytes: Uint8Array): { fields: VideoField[]; xmp: Vid
   }
 
   const top = boxes(bytes)
-  if (!top.some(({ type }) => type === 'moov') || top.at(-1)!.end !== bytes.length) {
+  const rest = bytes.subarray(top.at(-1)?.end ?? 0)
+  // A box needs 8 bytes, so a few empty ones at the end are only padding.
+  const isCut = rest.length >= 8 || rest.some((byte) => byte !== 0)
+  if (!top.some(({ type }) => type === 'moov') || isCut) {
     throw new RangeError('incomplete video')
   }
   const walk = (start: number, end: number) => {
     for (const box of boxes(bytes, start, end)) {
-      if (box.type === 'moov' || box.type === 'trak') walk(box.data, box.end)
+      if (['moov', 'trak', 'mdia'].includes(box.type)) walk(box.data, box.end)
+      else if (['mvhd', 'tkhd', 'mdhd'].includes(box.type)) date ??= headerDate(bytes, box)
       else if (box.type === 'udta') readUserData(box)
       else if (box.type === 'meta') readMeta(box)
       else if (box.type === 'uuid' && hex(bytes.subarray(box.data, box.data + 16)) === XMP_UUID) {
@@ -296,5 +332,5 @@ export function videoFields(bytes: Uint8Array): { fields: VideoField[]; xmp: Vid
     }
   }
   walk(0, bytes.length)
-  return { fields, xmp }
+  return { fields, xmp, date }
 }

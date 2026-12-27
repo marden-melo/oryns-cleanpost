@@ -1,5 +1,5 @@
 import ExifReader from 'exifreader'
-import { pngChunks, pngText, videoFields } from './container.ts'
+import { jpegSegments, pngChunks, pngText, videoFields, webpChunks } from './container.ts'
 import type { Format, PrivateData, PrivateKind, Signal, SignalLevel } from './types.ts'
 
 const SOURCE_TYPES: Record<string, SignalLevel> = {
@@ -10,7 +10,12 @@ const SOURCE_TYPES: Record<string, SignalLevel> = {
 
 /** The end of the address, so both http and https, and a trailing slash, work. */
 export function sourceType(value: string): { code: string; level: SignalLevel | null } {
-  const code = value.trim().replace(/\/+$/, '').split(/[/#:]/).pop() ?? ''
+  const code =
+    value
+      .trim()
+      .replace(/(?<!\/)\/+$/, '')
+      .split(/[/#:]/)
+      .pop() ?? ''
   const known = Object.keys(SOURCE_TYPES).find((name) => name.toLowerCase() === code.toLowerCase())
   return known ? { code: known, level: SOURCE_TYPES[known]! } : { code, level: null }
 }
@@ -24,15 +29,26 @@ function unescapeXml(text: string): string {
     .replace(/&amp;/g, '&')
 }
 
-/** Reads one XMP property by its local name, as an attribute or as an element. */
+/**
+ * Reads one XMP property by its local name, as an attribute or as an element.
+ * Each search has only one place to start and to stop, so a hostile file cannot make it slow.
+ */
 export function xmpValue(xmp: string, name: string): string | null {
-  const attribute = new RegExp(`[\\w-]+:${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(xmp)
+  const attribute = new RegExp(`(?<![\\w-])[\\w-]+:${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(
+    xmp,
+  )
   if (attribute) return unescapeXml(attribute[1] ?? attribute[2] ?? '').trim() || null
-  const element = new RegExp(`<([\\w-]+:${name})\\b([^>]*)(?:/>|>([\\s\\S]*?)</\\1>)`).exec(xmp)
-  if (!element) return null
-  const resource = /rdf:resource\s*=\s*["']([^"']*)["']/.exec(element[2] ?? '')
-  const text = resource?.[1] ?? (element[3] ?? '').replace(/<[^>]*>/g, ' ')
-  return unescapeXml(text).replace(/\s+/g, ' ').trim() || null
+  const tidy = (text: string) => unescapeXml(text).replace(/\s+/g, ' ').trim() || null
+  for (const open of xmp.matchAll(new RegExp(`<([\\w-]+:${name})\\b([^<>]*)>`, 'g'))) {
+    const [tag, full, attributes = ''] = open
+    const resource = /rdf:resource\s*=\s*["']([^"']*)["']/.exec(attributes)
+    if (resource) return tidy(resource[1]!)
+    if (attributes.endsWith('/')) continue
+    const start = open.index + tag.length
+    const end = xmp.indexOf(`</${full}>`, start)
+    return end < 0 ? null : tidy(xmp.slice(start, end).replace(/<[^<>]*>/g, ' '))
+  }
+  return null
 }
 
 const GENERATORS =
@@ -85,6 +101,8 @@ interface Found {
   text: Map<string, string>
   exif: Map<string, string>
   location: string | null
+  /** When a video was made, from its technical header. */
+  date: string | null
   hasIptc: boolean
 }
 
@@ -139,7 +157,7 @@ function readImage(bytes: Uint8Array): Pick<Found, 'xmp' | 'exif' | 'location' |
 
 async function find(bytes: Uint8Array, format: Format): Promise<Found> {
   if (format === 'mp4' || format === 'mov') {
-    const { fields, xmp } = videoFields(bytes)
+    const { fields, xmp, date } = videoFields(bytes)
     const text = new Map(fields.map((field) => [field.key, field.value]))
     const place = fields.find(
       ({ key, value }) => value && /\xa9xyz|location\.ISO6709|^loci$/.test(key),
@@ -150,12 +168,16 @@ async function find(bytes: Uint8Array, format: Format): Promise<Found> {
       exif: new Map(),
       // `loci` is binary, so there is nothing readable to show.
       location: place ? (place.key === 'loci' ? 'local da gravação' : place.value) : null,
+      date,
       hasIptc: false,
     }
   }
   const text = format === 'png' ? await pngText(pngChunks(bytes)) : new Map<string, string>()
+  // These two only fail on a file that is broken or cut, which could hide what was lost.
+  if (format === 'jpeg') jpegSegments(bytes)
+  else if (format === 'webp') webpChunks(bytes)
   const image = readImage(bytes)
-  return { ...image, xmp: image.xmp ?? text.get('XML:com.adobe.xmp') ?? null, text }
+  return { ...image, xmp: image.xmp ?? text.get('XML:com.adobe.xmp') ?? null, text, date: null }
 }
 
 function first(found: Found, exifNames: string[], xmpNames: string[], textNames: string[] = []) {
@@ -296,7 +318,7 @@ function readPrivate(found: Found): PrivateData[] {
       ['DateTimeOriginal', 'DateTime', 'DateTimeDigitized'],
       ['CreateDate', 'DateCreated', 'ModifyDate'],
       ['\xa9day', 'com.apple.quicktime.creationdate', 'Creation Time'],
-    ),
+    ) ?? found.date,
   )
   if (found.xmp && /<xmpMM:History\b|photoshop:DocumentAncestors/.test(found.xmp)) {
     list.push({
