@@ -1,8 +1,8 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
-import { Readable } from 'node:stream'
 import { buffer } from 'node:stream/consumers'
+import { ReadableStream } from 'node:stream/web'
 import {
   check,
   clean,
@@ -168,6 +168,9 @@ export function createHandler(options: HandlerOptions = {}) {
   }
 }
 
+/** How long to discard what still comes after a refusal. */
+const LAST_SECONDS = 5000
+
 const LOCAL = new Set(['127.0.0.1', 'localhost', '[::1]'])
 
 /** Serves the API. On this computer only, unless another host is asked for. */
@@ -194,12 +197,14 @@ export function serve({
     }
     let response: Response
     try {
+      // Stopping in the middle must not close the connection, or the answer would be lost.
+      const body = ReadableStream.from(incoming.iterator({ destroyOnReturn: false }))
       const hasBody = incoming.method !== 'GET' && incoming.method !== 'HEAD'
       response = await handle(
         new Request(new URL(incoming.url ?? '/', `http://${incoming.headers.host}`), {
           method: incoming.method ?? 'GET',
           headers,
-          ...(hasBody && { body: Readable.toWeb(incoming) as ReadableStream, duplex: 'half' }),
+          ...(hasBody && { body, duplex: 'half' }),
         } as RequestInit),
       )
     } catch {
@@ -207,7 +212,11 @@ export function serve({
     }
     outgoing.writeHead(response.status, Object.fromEntries(response.headers))
     outgoing.end(response.body ? await buffer(response.body as never) : undefined)
-    if (!incoming.complete) incoming.destroy()
+    if (incoming.complete) return
+    // Who is still sending only reads the answer if the connection stays open for a while.
+    incoming.resume()
+    const timer = setTimeout(() => incoming.destroy(), LAST_SECONDS)
+    incoming.once('close', () => clearTimeout(timer))
   })
   return new Promise((resolve, reject) => {
     server.once('error', reject)
