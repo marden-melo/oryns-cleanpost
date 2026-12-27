@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { request } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { ReadableStream } from 'node:stream/web'
 import { test } from 'node:test'
 import { createHandler, serve } from '../src/server.ts'
 import { exifSegment, fixture, jpegWith } from './build.ts'
@@ -99,4 +100,27 @@ test('asks for the key when there is one', async () => {
   assert.equal((await send({ authorization: 'Bearer segredo' })).status, 200)
   assert.equal((await locked(new Request('http://localhost/v1/rules'))).status, 401)
   assert.equal((await locked(new Request('http://localhost/v1/health'))).status, 200)
+})
+
+test('who is still sending gets the reason, and not a broken connection', async (t) => {
+  const server = await serve({ port: 0, maxBytes: 1_000_000, apiKey: 'segredo' })
+  t.after(() => {
+    server.close()
+    server.closeAllConnections()
+  })
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1/check`
+  const part = new Uint8Array(1_000_000)
+  const stream = () => ReadableStream.from(Array.from({ length: 20 }, () => part))
+  const send = async (key: string, body: BodyInit) => {
+    const headers = { authorization: `Bearer ${key}` }
+    const init = { method: 'POST', headers, body, duplex: 'half' } as RequestInit
+    const response = await fetch(url, init)
+    await response.text()
+    return response.status
+  }
+  for (let round = 0; round < 5; round++) {
+    assert.equal(await send('segredo', new Uint8Array(20_000_000)), 413)
+    assert.equal(await send('segredo', stream() as unknown as BodyInit), 413)
+    assert.equal(await send('errado', new Uint8Array(20_000_000)), 401)
+  }
 })
