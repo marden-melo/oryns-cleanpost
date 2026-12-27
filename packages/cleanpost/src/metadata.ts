@@ -51,8 +51,9 @@ export function xmpValue(xmp: string, name: string): string | null {
   return null
 }
 
+/** Whole names only. "Imagen" is also the Spanish word for image, so it needs Google or a version. */
 const GENERATORS =
-  /midjourney|dall[·.\s-]?e|chatgpt|gpt-image|openai|firefly|stable\s?diffusion|automatic1111|comfyui|invokeai|novelai|leonardo\.?ai|ideogram|higgsfield|runway|kling|sora|veo\b|imagen\b|gemini|nano banana|flux\b|seedream|recraft|canva ai|magic media/i
+  /(?<![\p{L}\p{N}])(?:midjourney|dall[·.\s-]?e|chatgpt|gpt-image|openai|firefly|stable\s?diffusion\p{L}*|automatic1111|comfyui|invokeai|novelai|leonardo\.?ai|ideogram|higgsfield|runway|kling|sora|veo|google[\w\s]{0,20}\simagen|imagen-\d|gemini|nano banana|flux|seedream|recraft|canva ai|magic media)(?:\s?ai|ml)?(?!\p{L})/iu
 
 const PROMPT_KEYS = [
   'parameters',
