@@ -7,3 +7,13 @@ allowBuilds:
   eslint-plugin-n8n-nodes-base: false
   isolated-vm: false
   ssh2: false
+# Fixed versions of packages that the tools for development still ask for in an old one.
+overrides:
+  '@langchain/classic>uuid': ^11.1.1
+  '@langchain/community>uuid': ^11.1.1
+  '@n8n/utils>semver': ^7.8.6
+  '@oclif/core>minimatch': ^11.0.8
+  '@ts-morph/common>minimatch': ^11.0.8
+  '@typescript-eslint/typescript-estree>minimatch': ^11.0.8
+  css-select: ^7.0.0
+  rimraf>glob: ^14.0.6
