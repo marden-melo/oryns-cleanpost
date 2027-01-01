@@ -53,7 +53,7 @@
   },
   "dependencies": {
     "@contentauth/c2pa-wasm": "0.15.5",
-    "exifreader": "4.58.0"
+    "exifreader": "4.60.1"
   },
   "sideEffects": [
     "./dist/node.js",
